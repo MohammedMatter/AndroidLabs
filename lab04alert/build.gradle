@@ -1,0 +1,11 @@
+plugins {
+    id 'com.android.application'
+}
+apply from: "$rootDir/common.gradle"
+
+android {
+    namespace 'com.example.android.alerttest'
+    defaultConfig {
+        applicationId 'com.example.android.alerttest'
+    }
+}

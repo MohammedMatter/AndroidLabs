@@ -1,0 +1,7 @@
+<resources>
+    <!-- Hides the default app bar and title, because the layout has a Toolbar -->
+    <style name="AppTheme.Tabs">
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
+    </style>
+</resources>

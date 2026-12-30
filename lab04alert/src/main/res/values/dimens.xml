@@ -1,0 +1,4 @@
+<resources>
+    <dimen name="activity_margin">16dp</dimen>
+    <dimen name="button_top_margin">36dp</dimen>
+</resources>
