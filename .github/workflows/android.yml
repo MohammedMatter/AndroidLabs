@@ -1,0 +1,86 @@
+name: Build and run the labs
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  run-labs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set the commit author
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Unpack the source bundles into project files
+        if: hashFiles('bundle/*.txt') != ''
+        run: |
+          python3 - <<'EOF'
+          import glob, os, re
+          copies, out = [], None
+          for bundle in sorted(glob.glob("bundle/*.txt")):
+              for line in open(bundle, encoding="utf-8"):
+                  if line.startswith("@@@ "):
+                      path, _, source = line[4:].strip().partition(" <- ")
+                      if source:
+                          copies.append((path, source))
+                          continue
+                      os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+                      if out:
+                          out.close()
+                      out = open(path, "w", encoding="utf-8")
+                  else:
+                      out.write(line)
+          out.close()
+          for path, source in copies:
+              text = open(source, encoding="utf-8").read()
+              if path.endswith("_strings.xml"):
+                  text = re.sub(r'.*name="app_name".*\n', "", text)
+              os.makedirs(os.path.dirname(path), exist_ok=True)
+              open(path, "w", encoding="utf-8").write(text)
+          EOF
+          git rm -rq bundle
+          git add -A
+          git commit -qm "Unpack the lab projects"
+          git push
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build all the apps
+        run: gradle assembleDebug
+
+      - name: Enable hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run on a Pixel 5 emulator (Android 11 / R)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          script: python3 run_labs.py
+
+      - name: Save the screenshots in the repository
+        if: always()
+        run: |
+          git add screenshots
+          git commit -m "Add emulator screenshots"
+          git push
